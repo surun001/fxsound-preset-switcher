@@ -1,0 +1,112 @@
+name: Release Windows EXE
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. v1.0.0)'
+        required: true
+        default: 'v1.0.0'
+        type: string
+      prerelease:
+        description: 'Publish as pre-release'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build single-file Windows EXE
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Stop"
+          .\build.ps1 -OutDir .\dist -OutName "FxSound-Preset-Switcher-win-x64.exe"
+
+      - name: Verify executable, embedded icon, and generate SHA256SUMS.txt
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Stop"
+          $exeName = "FxSound-Preset-Switcher-win-x64.exe"
+          $exePath = Join-Path (Resolve-Path ".\dist").Path $exeName
+
+          if (-not (Test-Path $exePath)) {
+            throw "Built executable not found: $exePath"
+          }
+
+          $info = Get-Item $exePath
+          if ($info.Length -le 10000) {
+            throw "Built executable size looks unexpectedly small: $($info.Length) bytes"
+          }
+
+          Add-Type -AssemblyName System.Drawing
+          $ico = [System.Drawing.Icon]::ExtractAssociatedIcon($exePath)
+          if ($null -eq $ico) {
+            throw "Failed to extract embedded Win32 icon from $exePath"
+          }
+          $ico.Dispose()
+
+          $hash = (Get-FileHash -Path $exePath -Algorithm SHA256).Hash.ToLowerInvariant()
+          $sumsLine = "$hash  $exeName`n"
+          $sumsPath = Join-Path (Resolve-Path ".\dist").Path "SHA256SUMS.txt"
+          [System.IO.File]::WriteAllText($sumsPath, $sumsLine, (New-Object System.Text.UTF8Encoding($false)))
+
+          Write-Host "Executable: $exeName ($($info.Length) bytes)"
+          Write-Host "SHA256:     $hash"
+
+      - name: Publish to GitHub Releases
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $eventName = "${{ github.event_name }}"
+          if ($eventName -eq "workflow_dispatch") {
+            $tag = "${{ inputs.tag }}".Trim()
+            $isPre = ("${{ inputs.prerelease }}" -eq "true")
+          } else {
+            $tag = "${{ github.ref_name }}".Trim()
+            $isPre = ($tag -match "-")
+          }
+
+          if ([string]::IsNullOrWhiteSpace($tag)) {
+            throw "Release tag cannot be empty."
+          }
+
+          $exePath = ".\dist\FxSound-Preset-Switcher-win-x64.exe"
+          $sumsPath = ".\dist\SHA256SUMS.txt"
+
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "Release $tag already exists. Updating assets..."
+            gh release upload $tag $exePath $sumsPath --clobber
+            if ($LASTEXITCODE -ne 0) {
+              throw "Failed to upload release assets."
+            }
+          } else {
+            Write-Host "Creating release $tag..."
+            $argsList = @(
+              "release", "create", $tag,
+              $exePath, $sumsPath,
+              "--target", "${{ github.sha }}",
+              "--title", "FxSound Preset Switcher $tag",
+              "--generate-notes"
+            )
+            if ($isPre) {
+              $argsList += "--prerelease"
+            }
+            & gh @argsList
+            if ($LASTEXITCODE -ne 0) {
+              throw "Failed to create release $tag."
+            }
+          }

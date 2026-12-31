@@ -18,7 +18,33 @@
 - 无需安装 Visual Studio 或其他第三方运行时
 - 适配 FxSound 电竞定制版 1.2.x（不随本仓库分发 FxSound 本体或驱动）
 
-## 构建与运行
+## 从 Releases 直接下载（推荐）
+
+普通用户无需安装任何编译环境，直接下载单文件免安装版本即可使用：
+
+1. 打开 [Releases 页面](https://github.com/surun001/fxsound-preset-switcher/releases)，在最新版本中下载：
+   - `FxSound-Preset-Switcher-win-x64.exe`（单文件免安装主程序，约 75 KB）
+   - `SHA256SUMS.txt`（可选，用于校验文件完整性）
+2. 将下载的 `.exe` 放入你的 `FxSound 电竞定制版` 文件夹中（与 `FxSound 电竞定制版.exe` 同级；不放同级也可在 FxSound 运行时自动定位目录）。
+3. 双击运行，在界面中为各输出设备选择对应预设后点击 **「保存并立即应用」**。
+
+### 安全提示、杀毒误报与 SHA256 校验
+
+- **关于“未知发布者”或杀毒误报**：本工具为个人开源小工具，未购买商业代码签名证书。下载或首次运行时，Edge/Chrome 浏览器、Windows SmartScreen 或 Defender 可能会提示“未知发布者”或“Windows 已保护你的电脑”。
+- **透明构建**：所有官方 Releases 中的 `.exe` 均由本仓库公开的 [`.github/workflows/release.yml`](./.github/workflows/release.yml) 在 GitHub Actions（`windows-latest`）上从源码自动编译发布，无任何第三方闭源打包或捆绑程序。如仍不放心，可按下方步骤在本地自行编译。
+- **SHA256 校验方法**：下载后可运行以下命令，将输出的哈希值与同版本 Release 附带的 `SHA256SUMS.txt` 逐字符比对一致后再运行：
+
+  **PowerShell**：
+  ```powershell
+  Get-FileHash .\FxSound-Preset-Switcher-win-x64.exe -Algorithm SHA256
+  ```
+
+  **CMD**：
+  ```cmd
+  certutil -hashfile FxSound-Preset-Switcher-win-x64.exe SHA256
+  ```
+
+## 从源码构建与运行
 
 1. 克隆仓库并进入目录，执行一键构建脚本：
 

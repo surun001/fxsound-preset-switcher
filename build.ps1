@@ -1,13 +1,28 @@
-﻿$ErrorActionPreference = "Stop"
+﻿param(
+    [string]$OutDir = "",
+    [string]$OutName = ""
+)
+
+$ErrorActionPreference = "Stop"
 
 $srcDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $parentDir = Split-Path -Parent $srcDir
-$outExe = Join-Path $parentDir "FxSound 设备预设联动.exe"
+
+# Default output matches local portable naming: "FxSound 设备预设联动.exe" (ASCII-escaped for en-US PS 5.1 safety)
+$defaultExeName = "FxSound " + [string]([char]0x8BBE) + [string]([char]0x5907) + [string]([char]0x9884) + [string]([char]0x8BBE) + [string]([char]0x8054) + [string]([char]0x52A8) + ".exe"
+$targetDir = if ([string]::IsNullOrWhiteSpace($OutDir)) { $parentDir } else { $OutDir }
+$targetName = if ([string]::IsNullOrWhiteSpace($OutName)) { $defaultExeName } else { $OutName }
+
+if (-not (Test-Path $targetDir)) {
+    New-Item -ItemType Directory -Path $targetDir -Force | Out-Null
+}
+
+$outExe = Join-Path (Resolve-Path $targetDir).Path $targetName
 $iconPath = Join-Path $srcDir "app.ico"
 $csc = "C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 
 if (-not (Test-Path $csc)) {
-    throw "未找到 .NET Framework 4.x 编译器: $csc"
+    throw ".NET Framework 4.x compiler not found: $csc"
 }
 
 function New-AppIconFile {
@@ -88,7 +103,7 @@ function New-AppIconFile {
     $fs.Dispose()
 }
 
-Write-Host "正在生成图标: $iconPath"
+Write-Host "Generating icon: $iconPath"
 New-AppIconFile -OutPath $iconPath
 
 $sources = @(
@@ -119,14 +134,14 @@ $cscArgs = @(
     "/r:$wpfDir\WindowsBase.dll"
 ) + $sources
 
-Write-Host "正在编译: $outExe"
+Write-Host "Compiling: $outExe"
 & $csc @cscArgs
 if ($LASTEXITCODE -ne 0) {
-    throw "编译失败，退出码: $LASTEXITCODE"
+    throw "Build failed with exit code: $LASTEXITCODE"
 }
 
 $info = Get-Item $outExe
-Write-Host ("编译成功: {0} ({1:N0} 字节)" -f $info.FullName, $info.Length)
+Write-Host ("Build succeeded: {0} ({1:N0} bytes)" -f $info.FullName, $info.Length)
 
 # Notify Explorer to refresh icon cache for updated exe
 try {
