@@ -1,0 +1,33 @@
+# Build outputs and binaries
+*.exe
+*.dll
+*.pdb
+bin/
+obj/
+dist/
+out/
+
+# Local runtime config, logs, and temp files
+DevicePresetBindings.json
+*.log
+*.tmp
+Data/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Databases and local caches
+*.db
+*.sqlite
+*.sqlite3
+
+# IDE and OS files
+.vs/
+.vscode/
+*.user
+*.suo
+Thumbs.db
+Desktop.ini
+.DS_Store
