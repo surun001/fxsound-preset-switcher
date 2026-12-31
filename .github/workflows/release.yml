@@ -86,8 +86,11 @@ jobs:
           $exePath = ".\dist\FxSound-Preset-Switcher-win-x64.exe"
           $sumsPath = ".\dist\SHA256SUMS.txt"
 
+          $ErrorActionPreference = "Continue"
           gh release view $tag *> $null
-          if ($LASTEXITCODE -eq 0) {
+          $releaseExists = ($LASTEXITCODE -eq 0)
+          $ErrorActionPreference = "Stop"
+          if ($releaseExists) {
             Write-Host "Release $tag already exists. Updating assets..."
             gh release upload $tag $exePath $sumsPath --clobber
             if ($LASTEXITCODE -ne 0) {
